@@ -4,7 +4,7 @@ Local development preview of a pytest plugin for QGIS plugin authors. Python 3.1
 
 ```bash
 python -m build
-python -m pip install dist/pytest_qgsmith-0.1.0.dev1-py3-none-any.whl
+python -m pip install dist/pytest_qgsmith-0.1.0.dev2-py3-none-any.whl
 python -m pytest
 ```
 

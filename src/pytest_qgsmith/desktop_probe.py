@@ -19,6 +19,12 @@ job = Path(os.environ["DESKTOP_JOB"])
 sequence = 0
 
 
+def callback_failed(kind, error, trace):
+    temporary = job / "callback.tmp"
+    temporary.write_text("".join(traceback.format_exception(kind, error, trace)))
+    temporary.replace(job / "callback.error")
+
+
 def finish():
     thread = QThread.currentThread()
     if (
@@ -56,6 +62,7 @@ def run():
         if str(root) not in plugins.plugin_paths:
             plugins.plugin_paths.insert(0, str(root))
         if sequence == 1:
+            sys.excepthook = callback_failed
             plugins.updateAvailablePlugins()
         scenario = runpy.run_path(request["file"])[request["name"]]
         value = scenario(iface, *request["args"], **request["kwargs"])

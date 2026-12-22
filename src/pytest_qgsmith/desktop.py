@@ -114,6 +114,7 @@ class Session:
             self.sequence += 1
             deadline = time.monotonic() + self.timeout
             while not result.exists():
+                self._check_callback()
                 if self.process.poll() is not None:
                     self.closed = True
                     raise RuntimeError(
@@ -127,6 +128,7 @@ class Session:
                         f"{scenario.__name__}: session stopped, no retry; {self.job}"
                     )
                 time.sleep(0.02)
+            self._check_callback()
             report = json.loads(result.read_text())
             if "error" in report:
                 raise AssertionError(
@@ -136,6 +138,15 @@ class Session:
         finally:
             self.lock.release()
 
+    def _check_callback(self) -> None:
+        failure = self.job / "callback.error"
+        if failure.exists():
+            self.closed = True
+            if self.process.poll() is None:
+                self.process.kill()
+                self.process.wait()
+            raise AssertionError(f"Desktop callback failed: {failure.read_text()}")
+
     def close(self) -> None:
         """Request shutdown and verify that QGIS closed normally."""
         if self.closed:
@@ -144,6 +155,7 @@ class Session:
         try:
             (self.job / "stop").touch()
             code = self.process.wait(timeout=self.timeout)
+            self._check_callback()
             if code or not (self.job / "closing").exists():
                 raise RuntimeError(
                     f"Unexpected QGIS exit ({code}): {self.job / 'qgis.log'}"
