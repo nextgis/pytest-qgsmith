@@ -1,9 +1,14 @@
 # pytest-qgsmith
 
-Source and ZIP installations preserve hyphenated plugin IDs such as
-`my-plugin`. QGIS loads these modules dynamically. Dotted names are rejected.
+`pytest-qgsmith` is a pytest plugin for testing QGIS plugins in isolated
+profiles. Run PyQGIS tests, exercise Processing algorithms with `qgis_process`,
+or check that a packaged plugin loads and unloads in QGIS Desktop.
 
-Local development preview of a pytest plugin for QGIS plugin authors. Python 3.10+ runs the tests. Install the wheel into the environment that runs pytest. The `pytest11` entry point registers the fixtures and markers automatically. No qgsmith CLI installation is required.
+## Install from source
+
+This development preview requires Python 3.10+. Install the wheel in the
+environment that runs pytest. Fixtures and markers register automatically.
+The [qgsmith CLI](https://github.com/nextgis/qgsmith) is optional.
 
 ```bash
 python -m build
@@ -93,6 +98,9 @@ Run `python -m pytest -m qgis_desktop --run-qgis-desktop`. Desktop starts with `
 
 ## Isolation and limits
 
+Source and ZIP installations preserve hyphenated plugin IDs such as
+`my-plugin`. QGIS loads these modules dynamically. Dotted names are rejected.
+
 Use `qgis_profile.install_zip(path, sha256=expected_digest)` for trusted local archives. Installation replaces plugin code while preserving the profile. The CLI and Desktop share that profile sequentially. Do not install during an open session. The lock belongs to the profile instance. Installation does not exercise the Plugin Manager dialog or resolve dependencies. Only use trusted sources, archives and scenarios; temporary profiles are not a sandbox. Keep secrets out of arguments, reports and process logs.
 
 `qgis_app` clears the project and restores settings after each test. Release owned tasks, signals, providers and widgets explicitly. Use a separate process for global changes such as resetting the authentication database. Do not create a plain QApplication before `qgis_app` in the same process.
@@ -101,4 +109,4 @@ Use `qgis_profile.install_zip(path, sha256=expected_digest)` for trusted local a
 
 Install the wheel in a disposable environment with pytest >=9.0.3. Run `python -m pytest tests` for the Python-only suite. Run `python -m pytest integration --run-qgis-desktop` separately with system PyQGIS, pytest-qt and the matching `PYTEST_QT_API` (`pyqt5` or `pyqt6`). The CLI test uses a native algorithm to check transport, including invalid inputs; test your own provider in the product repository. The Desktop tests require no installed third-party plugins. Use `QT_QPA_PLATFORM=offscreen` for headless API tests and `QGSMITH_DESKTOP_QPA=xcb` with Xvfb when Desktop requires X11.
 
-License: GPL-2.0-or-later. See [LICENSE](LICENSE).
+License: GPL-2.0-or-later. See [LICENSE](https://github.com/nextgis/pytest-qgsmith/blob/main/LICENSE).

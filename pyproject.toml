@@ -5,12 +5,25 @@ build-backend = "hatchling.build"
 [project]
 name = "pytest-qgsmith"
 version = "0.1.0.dev4"
-description = "Isolated PyQGIS, Processing CLI and QGIS Desktop tests for plugin developers"
+description = "Pytest plugin for testing QGIS plugins with PyQGIS, Processing and QGIS Desktop"
+keywords = ["qgis", "pyqgis", "qgis-plugin", "pytest", "pytest-plugin", "integration-testing", "gis"]
+classifiers = [
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: GIS",
+    "Topic :: Software Development :: Testing",
+]
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-2.0-or-later"
 license-files = ["LICENSE"]
 dependencies = ["pytest>=9.0.3"]
+
+[project.urls]
+Repository = "https://github.com/nextgis/pytest-qgsmith"
+Documentation = "https://github.com/nextgis/pytest-qgsmith#readme"
+Issues = "https://github.com/nextgis/pytest-qgsmith/issues"
 
 [project.entry-points.pytest11]
 qgsmith = "pytest_qgsmith.plugin"
