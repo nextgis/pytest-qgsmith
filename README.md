@@ -1,112 +1,36 @@
 # pytest-qgsmith
 
-`pytest-qgsmith` is a pytest plugin for testing QGIS plugins in isolated
-profiles. Run PyQGIS tests, exercise Processing algorithms with `qgis_process`,
-or check that a packaged plugin loads and unloads in QGIS Desktop.
+**Test your QGIS plugin with pytest.** Check that QGIS Desktop can load,
+unload and reload your plugin in a fresh profile. Use the same pytest plugin
+to test PyQGIS code or run Processing algorithms with `qgis_process`.
 
-## Install from source
+[Testing guide](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md) · [Report an issue](https://github.com/nextgis/pytest-qgsmith/issues) · [NextGIS community](https://community.nextgis.com)
 
-This development preview requires Python 3.10+. Install the wheel in the
-environment that runs pytest. Fixtures and markers register automatically.
-The [qgsmith CLI](https://github.com/nextgis/qgsmith) is optional.
+## Run a smoke test
 
-```bash
-python -m build
-python -m pip install dist/pytest_qgsmith-0.1.0.dev4-py3-none-any.whl
-python -m pytest
-```
-
-## Test a plugin without writing tests
-
-Run the built-in lifecycle test in QGIS Desktop using a trusted archive and
-the SHA-256 from the build job, or a prepared directory containing `metadata.txt`:
+Use Python 3.10+, Git and a working QGIS Desktop installation with `qgis`
+on your PATH. Install this development preview in your test environment:
 
 ```bash
-python -m pytest --qgis-smoke --qgis-plugin dist/maps.zip --qgis-sha256 "$PLUGIN_SHA256"
-python -m pytest --qgis-smoke --qgis-plugin build/maps --qgis-reload
+python -m pip install git+https://github.com/nextgis/pytest-qgsmith.git
+python -m pytest --qgis-smoke --qgis-plugin ./maps --qgis-reload
 ```
 
-With no explicit test paths, `--qgis-smoke` collects only the built-in test.
-It checks discovery, version, import location, activation, unloading and Desktop
-shutdown. `--qgis-reload` repeats activation and unloading in the same process.
-Append `tests/` to include your own tests. Other Desktop tests still require
-`--run-qgis-desktop`. The profile isolates settings; plugin code runs with
-your account's permissions.
+Replace `./maps` with a trusted plugin directory containing `metadata.txt`.
+The built-in test checks which module QGIS loaded and exercises activation
+and unloading twice in one session. You don't need to write a test first.
+An isolated profile protects your settings; the plugin still runs as you.
 
-For your own tests, pass `--qgis-plugin` and, for ZIPs, `--qgis-sha256`.
-Use `--run-qgis-desktop` with this example:
+## What should I test next?
 
-```python
-import pytest
+- [Test a release ZIP](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md#test-a-plugin-without-writing-tests) using the SHA-256 from your build job.
+- [Choose a fixture](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md#choose-the-smallest-runtime) for a PyQGIS function, a Processing provider or a Desktop interaction.
+- [Build and package a plugin](https://github.com/nextgis/qgsmith) with the optional `qgsmith` CLI. You can keep your existing build tools.
 
-@pytest.mark.qgis_desktop
-def test_plugin(qgis_desktop, qgis_plugin):
-    qgis_desktop.check_plugin(qgis_plugin, reload=True)
-```
+## About NextGIS
 
-## Choose the smallest runtime
+[NextGIS](https://nextgis.com/) has worked on QGIS plugins for over a decade.
+The [QGIS 3.44 plugin catalog](https://plugins.qgis.org/plugins/plugins.xml?qgis=3.44)
+lists 26 plugins with NextGIS repositories, with entries dating back to 2012.
 
-| Fixture | Requirements | Lifetime |
-| --- | --- | --- |
-| `qgis_profile` | Python only | One temporary profile per test |
-| `qgis_plugin` | `--qgis-plugin` | Installed in the test's `qgis_profile` |
-| `qgis_process` | `qgis_process` on PATH with Python support | One CLI process per command |
-| `qgis_desktop` | `qgis` on PATH and `--run-qgis-desktop` | Fresh process per `run` or one explicit session |
-| `qgis_app` | PyQGIS in the pytest interpreter | Lazy application shared by tests in a worker |
-
-Use `qgis_api`, `qgis_process` or `qgis_desktop` to select the runtime. Combine with `qgis_processing`, `qgis_package` and `qgis_upgrade` to select behavior. `-m` filters after collection. Keep PyQGIS imports local to scenarios and fixtures if other tests must collect without QGIS. Disable a competing pytest-qgis startup hook with `-p no:pytest_qgis` if installed.
-
-```python
-import pytest
-
-
-@pytest.mark.qgis_process
-@pytest.mark.qgis_processing
-def test_catalog(qgis_profile, qgis_process, plugin_dir):
-    plugin = qgis_profile.install_source(plugin_dir)
-    qgis_process.enable(plugin.plugin_id)
-    assert any(
-        key.startswith(plugin.plugin_id + ":") for key in qgis_process.algorithms()
-    )
-```
-
-Supply `plugin_dir` in the product's fixtures. The example assumes the provider ID matches the plugin directory. `qgis_process.run(algorithm_id, parameters)` sends JSON inputs via stdin and returns the output mapping.
-
-## Desktop
-
-Place scenarios in a standalone file, for example `scenarios.py`:
-
-```python
-def window_visible(iface):
-    return iface.mainWindow().isVisible()
-```
-
-In the test module:
-
-```python
-import pytest
-from scenarios import window_visible
-
-
-@pytest.mark.qgis_desktop
-def test_window(qgis_desktop):
-    with qgis_desktop.session(timeout=45) as session:
-        assert session.run(window_visible)
-```
-
-Run `python -m pytest -m qgis_desktop --run-qgis-desktop`. Desktop starts with `--noplugins`; load the plugin explicitly from a scenario. For headless Linux the default backend is `offscreen`. With Xvfb use `QGSMITH_DESKTOP_QPA=xcb xvfb-run -a python -m pytest --run-qgis-desktop`. Each call re-executes the scenario file. Use module-level functions and JSON-compatible arguments and results. A command timeout stops the process; commands are never retried automatically.
-
-## Isolation and limits
-
-Source and ZIP installations preserve hyphenated plugin IDs such as
-`my-plugin`. QGIS loads these modules dynamically. Dotted names are rejected.
-
-Use `qgis_profile.install_zip(path, sha256=expected_digest)` for trusted local archives. Installation replaces plugin code while preserving the profile. The CLI and Desktop share that profile sequentially. Do not install during an open session. The lock belongs to the profile instance. Installation does not exercise the Plugin Manager dialog or resolve dependencies. Only use trusted sources, archives and scenarios; temporary profiles are not a sandbox. Keep secrets out of arguments, reports and process logs.
-
-`qgis_app` clears the project and restores settings after each test. Release owned tasks, signals, providers and widgets explicitly. Use a separate process for global changes such as resetting the authentication database. Do not create a plain QApplication before `qgis_app` in the same process.
-
-## Testing this package
-
-Install the wheel in a disposable environment with pytest >=9.0.3. Run `python -m pytest tests` for the Python-only suite. Run `python -m pytest integration --run-qgis-desktop` separately with system PyQGIS, pytest-qt and the matching `PYTEST_QT_API` (`pyqt5` or `pyqt6`). The CLI test uses a native algorithm to check transport, including invalid inputs; test your own provider in the product repository. The Desktop tests require no installed third-party plugins. Use `QT_QPA_PLATFORM=offscreen` for headless API tests and `QGSMITH_DESKTOP_QPA=xcb` with Xvfb when Desktop requires X11.
-
-License: GPL-2.0-or-later. See [LICENSE](https://github.com/nextgis/pytest-qgsmith/blob/main/LICENSE).
+[Contributing](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md#testing-this-package) · [GPL-2.0-or-later](https://github.com/nextgis/pytest-qgsmith/blob/main/LICENSE)
