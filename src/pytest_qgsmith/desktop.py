@@ -13,7 +13,8 @@ from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING, Concatenate, ParamSpec, TypeVar
 
-from .profiles import Profile
+from ._lifecycle import plugin_cycle
+from .profiles import Plugin, Profile
 
 if TYPE_CHECKING:
     from qgis.gui import QgisInterface
@@ -27,6 +28,25 @@ class Desktop:
 
     def __init__(self, profile: Profile):
         self.profile = profile
+
+    def check_plugin(
+        self, plugin: Plugin, *, reload: bool = False, timeout: float = 90
+    ) -> None:
+        """Exercise a plugin installed in this profile and check Desktop shutdown.
+
+        With reload, run a second load/start/unload cycle in the same process.
+        The timeout applies to each cycle and separately to shutdown.
+        """
+        directory = self.profile.plugins / plugin.plugin_id
+        with self.session(timeout=timeout) as session:
+            for cycle in range(1, 3 if reload else 2):
+                session.run(
+                    plugin_cycle,
+                    plugin.plugin_id,
+                    plugin.version,
+                    str(directory),
+                    cycle,
+                )
 
     @contextmanager
     def session(self, *, timeout: float = 45) -> Iterator[Session]:

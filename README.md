@@ -7,8 +7,36 @@ Local development preview of a pytest plugin for QGIS plugin authors. Python 3.1
 
 ```bash
 python -m build
-python -m pip install dist/pytest_qgsmith-0.1.0.dev3-py3-none-any.whl
+python -m pip install dist/pytest_qgsmith-0.1.0.dev4-py3-none-any.whl
 python -m pytest
+```
+
+## Test a plugin without writing tests
+
+Run the built-in lifecycle test in QGIS Desktop using a trusted archive and
+the SHA-256 from the build job, or a prepared directory containing `metadata.txt`:
+
+```bash
+python -m pytest --qgis-smoke --qgis-plugin dist/maps.zip --qgis-sha256 "$PLUGIN_SHA256"
+python -m pytest --qgis-smoke --qgis-plugin build/maps --qgis-reload
+```
+
+With no explicit test paths, `--qgis-smoke` collects only the built-in test.
+It checks discovery, version, import location, activation, unloading and Desktop
+shutdown. `--qgis-reload` repeats activation and unloading in the same process.
+Append `tests/` to include your own tests. Other Desktop tests still require
+`--run-qgis-desktop`. The profile isolates settings; plugin code runs with
+your account's permissions.
+
+For your own tests, pass `--qgis-plugin` and, for ZIPs, `--qgis-sha256`.
+Use `--run-qgis-desktop` with this example:
+
+```python
+import pytest
+
+@pytest.mark.qgis_desktop
+def test_plugin(qgis_desktop, qgis_plugin):
+    qgis_desktop.check_plugin(qgis_plugin, reload=True)
 ```
 
 ## Choose the smallest runtime
@@ -16,6 +44,7 @@ python -m pytest
 | Fixture | Requirements | Lifetime |
 | --- | --- | --- |
 | `qgis_profile` | Python only | One temporary profile per test |
+| `qgis_plugin` | `--qgis-plugin` | Installed in the test's `qgis_profile` |
 | `qgis_process` | `qgis_process` on PATH with Python support | One CLI process per command |
 | `qgis_desktop` | `qgis` on PATH and `--run-qgis-desktop` | Fresh process per `run` or one explicit session |
 | `qgis_app` | PyQGIS in the pytest interpreter | Lazy application shared by tests in a worker |

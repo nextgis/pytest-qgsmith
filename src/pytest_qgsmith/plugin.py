@@ -1,16 +1,30 @@
+import re
 from pathlib import Path
 
 import pytest
 
 from .desktop import Desktop
 from .executor import ProcessingExecutor
-from .profiles import Profile
+from .profiles import Plugin, Profile
 
 
 @pytest.fixture
 def qgis_profile(tmp_path: Path) -> Profile:
     """Provide a fresh profile shared by this test's CLI and Desktop fixtures."""
     return Profile(tmp_path / "qgis")
+
+
+@pytest.fixture
+def qgis_plugin(pytestconfig: pytest.Config, qgis_profile: Profile) -> Plugin:
+    """Install the requested plugin in the same profile as Desktop and Processing."""
+    path = pytestconfig.getoption("--qgis-plugin")
+    if path is None:
+        pytest.fail("qgis_plugin requires --qgis-plugin", pytrace=False)
+    if path.is_dir():
+        return qgis_profile.install_source(path)
+    return qgis_profile.install_zip(
+        path, sha256=pytestconfig.getoption("--qgis-sha256")
+    )
 
 
 @pytest.fixture
@@ -22,12 +36,13 @@ def qgis_process(qgis_profile: Profile) -> ProcessingExecutor:
 @pytest.fixture
 def qgis_desktop(request, qgis_profile: Profile) -> Desktop:
     """Provide a Desktop controller only when explicitly enabled."""
-    if not request.config.getoption("--run-qgis-desktop"):
+    if not _desktop_enabled(request.config, request.node):
         pytest.skip("requires --run-qgis-desktop")
     return Desktop(qgis_profile)
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    _configure_plugin(config)
     for marker in (
         "qgis_api: exercises PyQGIS directly",
         "qgis_process: executes the qgis_process CLI",
@@ -40,6 +55,21 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 def pytest_addoption(parser):
+    group = parser.getgroup("qgsmith")
+    group.addoption(
+        "--qgis-plugin", type=Path, help="Trusted plugin ZIP or prepared directory"
+    )
+    group.addoption("--qgis-sha256", help="Expected SHA-256 of the trusted ZIP")
+    group.addoption(
+        "--qgis-smoke",
+        action="store_true",
+        help="Run the built-in Desktop lifecycle test",
+    )
+    group.addoption(
+        "--qgis-reload",
+        action="store_true",
+        help="Repeat the smoke cycle in the same Desktop",
+    )
     parser.addoption(
         "--run-qgis-desktop",
         action="store_true",
@@ -47,10 +77,48 @@ def pytest_addoption(parser):
     )
 
 
+_SMOKE = Path(__file__).with_name("_smoke.py").resolve()
+
+
+def _configure_plugin(config: pytest.Config) -> None:
+    path = config.getoption("--qgis-plugin")
+    digest = config.getoption("--qgis-sha256")
+    smoke = config.getoption("--qgis-smoke")
+    if config.getoption("--qgis-reload") and not smoke:
+        raise pytest.UsageError("--qgis-reload requires --qgis-smoke")
+    if path is None:
+        if smoke or digest is not None:
+            raise pytest.UsageError("Supply --qgis-plugin with a ZIP or directory")
+        return
+    path = path.absolute()
+    config.option.qgis_plugin = path
+    if path.is_dir():
+        if digest is not None:
+            raise pytest.UsageError("--qgis-sha256 applies only to ZIP files")
+    elif not path.is_file() or path.suffix.lower() != ".zip":
+        raise pytest.UsageError(f"Expected a plugin ZIP or directory: {path}")
+    elif not re.fullmatch("[0-9a-fA-F]{64}", digest or ""):
+        raise pytest.UsageError("A ZIP requires --qgis-sha256 with 64 hex digits")
+    else:
+        config.option.qgis_sha256 = digest.lower()
+    if smoke:
+        if config.args_source != pytest.Config.ArgsSource.ARGS:
+            config.args.clear()
+        config.args.append(
+            "pytest_qgsmith._smoke" if config.option.pyargs else str(_SMOKE)
+        )
+
+
+def _desktop_enabled(config: pytest.Config, item: pytest.Item) -> bool:
+    return config.getoption("--run-qgis-desktop") or (
+        config.getoption("--qgis-smoke") and item.path.resolve() == _SMOKE
+    )
+
+
 def pytest_collection_modifyitems(config, items):
     for item in items:
         marks = {marker.name for marker in item.iter_markers()}
-        if "qgis_desktop" in marks and not config.getoption("--run-qgis-desktop"):
+        if "qgis_desktop" in marks and not _desktop_enabled(config, item):
             item.add_marker(pytest.mark.skip(reason="requires --run-qgis-desktop"))
 
 
