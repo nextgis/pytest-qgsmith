@@ -9,7 +9,7 @@
 
 ## Install from source
 
-This development preview requires Python 3.10+. Install the wheel in the
+Use Python 3.10+. From a local checkout, install the package in the
 environment that runs pytest. Fixtures and markers register automatically.
 The [qgsmith CLI](https://github.com/nextgis/qgsmith) is optional.
 
