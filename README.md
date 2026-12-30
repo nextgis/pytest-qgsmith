@@ -1,12 +1,18 @@
 # pytest-qgsmith
 
-**Test your QGIS plugin with pytest.** Check that QGIS Desktop can load,
-unload and reload your plugin in a fresh profile. Use the same pytest plugin
-to test PyQGIS code or run Processing algorithms with `qgis_process`.
+[PyPI](https://pypi.org/project/pytest-qgsmith/) · [Testing guide](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md) · [Report an issue](https://github.com/nextgis/pytest-qgsmith/issues)
 
-[Testing guide](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md) · [Report an issue](https://github.com/nextgis/pytest-qgsmith/issues)
+**Test your plugin in QGIS with pytest.** A missing module can stop a
+release from loading. A missing cleanup step can leave two copies of the
+same menu item after a reload.
 
-## Run a smoke test
+`pytest-qgsmith` gives you a fresh QGIS profile for each test. Start with
+the built-in check for loading and unloading your plugin. Then use pytest
+fixtures to check your own menu actions, PyQGIS code and Processing results.
+
+**Built by [NextGIS](https://nextgis.com/), the team behind [QuickMapServices](https://plugins.qgis.org/plugins/quick_map_services/) — the [most downloaded plugin in the QGIS Plugin Repository](https://plugins.qgis.org/plugins/most_downloaded/).**
+
+## Try your plugin in a fresh QGIS profile
 
 Use Python 3.10+ and a working QGIS Desktop installation with `qgis`
 on your PATH. Install the plugin in your test environment:
@@ -17,22 +23,28 @@ python -m pytest --qgis-smoke --qgis-plugin ./maps --qgis-reload
 ```
 
 Replace `./maps` with a trusted plugin directory containing `metadata.txt`.
-The built-in test checks which module QGIS loaded and exercises activation
-and unloading twice in one session. You don't need to write a test first.
-An isolated profile protects your settings; the plugin still runs as you.
+The test checks that QGIS loaded the copy you supplied. `--qgis-reload`
+repeats activation and unloading in the same session, so you can catch
+errors that only appear the second time. The plugin runs with your account's
+permissions even though its profile is isolated.
 
 ## What should I test next?
 
-- [Test a release ZIP](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md#test-a-plugin-without-writing-tests) using the SHA-256 from your build job.
+- [Test the plugin your users will install](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md#test-a-plugin-without-writing-tests) using the release archive and SHA-256 from your build job.
 - [Choose a fixture](https://github.com/nextgis/pytest-qgsmith/blob/main/GUIDE.md#choose-the-smallest-runtime) for a PyQGIS function, a Processing provider or a Desktop interaction.
 - [Build and package a plugin](https://github.com/nextgis/qgsmith) with the optional `qgsmith` CLI. You can keep your existing build tools.
 - [Debug your plugin with QGIS DevTools](https://github.com/nextgis/qgis_devtools) by attaching VS Code to a running QGIS Desktop session.
 
-## About NextGIS
+## Why we built pytest-qgsmith
 
-[NextGIS](https://nextgis.com/) has worked on QGIS plugins for over a decade.
-The [QGIS 3.44 plugin catalog](https://plugins.qgis.org/plugins/plugins.xml?qgis=3.44)
-lists 26 plugins with NextGIS repositories, with entries dating back to 2012.
+Since 2012, we've shared [more than 25 plugins](https://plugins.qgis.org/plugins/author/NextGIS/)
+with the QGIS community. QuickMapServices alone has been downloaded over
+**13 million times**.
+
+Maintaining that many plugins means repeating the same checks across QGIS
+versions. We built `pytest-qgsmith` to automate the routine work of creating
+profiles, installing plugins and starting QGIS. That leaves each plugin's
+tests free to focus on what its users actually do.
 
 ## Community
 
