@@ -7,6 +7,39 @@ import pytest
 from pytest_qgsmith import Profile
 
 
+@pytest.mark.parametrize("name", ["my-plugin", "QGIS3-getWKT", "SRTM-Downloader"])
+def test_hyphenated_plugin_id(qgis_profile: Profile, tmp_path: Path, name: str):
+    source = tmp_path / name
+    source.mkdir()
+    (source / "__init__.py").write_text("")
+    (source / "metadata.txt").write_text("[general]\nname=Test\nversion=1\n")
+    assert qgis_profile.install_source(source).plugin_id == name
+    path = tmp_path / "release.zip"
+    with ZipFile(path, "w") as package:
+        for file in source.iterdir():
+            package.write(file, f"{name}/{file.name}")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert qgis_profile.install_zip(path, sha256=digest).plugin_id == name
+    assert (qgis_profile.plugins / name / "metadata.txt").is_file()
+    assert not (qgis_profile.plugins / name.replace("-", "_")).exists()
+
+
+@pytest.mark.parametrize("name", ["my.plugin", "-plugin", "my plugin", "1plugin"])
+def test_invalid_module_name(qgis_profile: Profile, tmp_path: Path, name: str):
+    source = tmp_path / name
+    source.mkdir()
+    with pytest.raises(ValueError, match="standalone plugin directory"):
+        qgis_profile.install_source(source)
+    path = tmp_path / "release.zip"
+    with ZipFile(path, "w") as package:
+        package.writestr(f"{name}/__init__.py", "")
+        package.writestr(f"{name}/metadata.txt", "[general]\nname=Test\nversion=1\n")
+    with pytest.raises(ValueError, match="Invalid plugin module"):
+        qgis_profile.install_zip(
+            path, sha256=hashlib.sha256(path.read_bytes()).hexdigest()
+        )
+
+
 def archive(path: Path, version: str, extra: str = "") -> str:
     with ZipFile(path, "w") as package:
         package.writestr(

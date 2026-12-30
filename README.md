@@ -1,10 +1,13 @@
 # pytest-qgsmith
 
+Source and ZIP installations preserve hyphenated plugin IDs such as
+`my-plugin`. QGIS loads these modules dynamically. Dotted names are rejected.
+
 Local development preview of a pytest plugin for QGIS plugin authors. Python 3.10+ runs the tests. Install the wheel into the environment that runs pytest. The `pytest11` entry point registers the fixtures and markers automatically. No qgsmith CLI installation is required.
 
 ```bash
 python -m build
-python -m pip install dist/pytest_qgsmith-0.1.0.dev2-py3-none-any.whl
+python -m pip install dist/pytest_qgsmith-0.1.0.dev3-py3-none-any.whl
 python -m pytest
 ```
 

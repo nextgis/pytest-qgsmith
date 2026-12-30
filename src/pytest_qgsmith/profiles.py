@@ -81,12 +81,17 @@ class Profile:
             env.pop(key, None)
         return env
 
+    @staticmethod
+    def _valid_plugin_id(name: str) -> bool:
+        """Allow hyphens for QGIS dynamic imports without renaming the module."""
+        return not name.startswith("-") and name.replace("-", "_").isidentifier()
+
     def install_source(self, path: Path) -> Plugin:
         """Copy a prepared plugin tree while the profile is idle."""
         with self.use(), TemporaryDirectory(dir=self.root) as stage:
             if (
                 path.is_symlink()
-                or not path.name.isidentifier()
+                or not self._valid_plugin_id(path.name)
                 or self.root.is_relative_to(path.resolve())
             ):
                 raise ValueError("Expected a standalone plugin directory")
@@ -110,7 +115,10 @@ class Profile:
             return self._replace(source)
 
     def _replace(self, source: Path) -> Plugin:
-        if not source.name.isidentifier() or not (source / "__init__.py").is_file():
+        if (
+            not self._valid_plugin_id(source.name)
+            or not (source / "__init__.py").is_file()
+        ):
             raise ValueError("Invalid plugin module")
         metadata = ConfigParser(interpolation=None)
         metadata.read(source / "metadata.txt", encoding="utf-8-sig")
